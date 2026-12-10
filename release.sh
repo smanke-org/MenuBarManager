@@ -31,8 +31,15 @@ spctl -a -vv "$app"
 
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 ditto "$app" "$stage/$name.app"; ln -s /Applications "$stage/Applications"
+# Window layout + background picture, captured once by tools/capture_dmg_layout.sh (art from
+# tools/make_dmg_background.swift). Finder shows the picture only on an HFS+ volume, and the
+# layout finds it at /.background/background.tiff on a volume named "Menu Bar Manager":
+# keep -fs HFS+, the volume name and that path together. LZFSE (ULFO), never UDZO: HFS+
+# zlib images of app folders came out corrupt on macOS 27.0.1.
+cp Resources/dmg/DS_Store "$stage/.DS_Store"
+mkdir "$stage/.background"; cp Resources/dmg/background.tiff "$stage/.background/background.tiff"
 dmg="$out/$name-$VERSION.dmg"
-hdiutil create -quiet -srcfolder "$stage" -volname "Menu Bar Manager" -fs APFS -format ULFO "$dmg" 2>/dev/null
+hdiutil create -quiet -srcfolder "$stage" -volname "Menu Bar Manager" -fs HFS+ -format ULFO "$dmg" 2>/dev/null
 codesign --force --sign "$identity" "$dmg"
 xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
 xcrun stapler staple "$dmg"
