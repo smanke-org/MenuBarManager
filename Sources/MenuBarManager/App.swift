@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let launchAtLogin = LaunchAtLogin()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppPresence.followWindows()
         // Before anything saves a setting: an empty domain means a brand-new install.
         let newInstall = SettingsSync.domainIsEmpty()
         AppAppearance.start()

@@ -65,6 +65,11 @@ struct GeneralSettings: View {
             Section {
                 Toggle("Show in Dock", isOn: $settings.showInDock)
                     .help("Adds a Dock icon whose right-click menu opens Settings.")
+                if !settings.showInDock {
+                    Text(AppPresence.dockNote)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle("Put in ToolHUD’s menu while ToolHUD is running", isOn: $hub.foldIntoToolHUD)
                     .help("ToolHUD shows the chevron's menu as a submenu of its own. The chevron stays in the menu bar.")
             } footer: {
