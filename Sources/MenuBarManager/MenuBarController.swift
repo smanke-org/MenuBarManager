@@ -143,28 +143,50 @@ final class MenuBarController {
         guard AppHider.shared.swappedOut.isEmpty, Date().timeIntervalSince(lastChange) > 3 else { return }
         let me = Bundle.main.bundleIdentifier
         let drawn = MenuBarItems.drawn()
-        // The chevron as drawn; each display has its own copy of the bar, so compare
-        // within the display the chevron's copy is on.
-        for chevronItem in drawn where chevronItem.bundleID == me {
-            let row = drawn.filter { abs($0.frame.minY - chevronItem.frame.minY) < 8 && abs($0.frame.minX - chevronItem.frame.minX) < 4000 }
-            var rightOfChevron: [String: Bool] = [:]
-            for item in row {
-                guard let id = item.bundleID, id != me, !id.hasPrefix("com.apple.") else { continue }
-                rightOfChevron[id] = (rightOfChevron[id] ?? false) || item.frame.midX > chevronItem.frame.midX
+        guard let me, let sides = Self.sides(in: drawn, chevron: me, plainScreens: Self.plainScreens()) else { return }
+        let hider = AppHider.shared
+        for (id, right) in sides {
+            let current = hider.section(for: id)
+            guard current != .alwaysHidden else { continue }
+            let wanted: MenuSection = right ? .shown : .hidden
+            // A section adopted from another Mac wins until this bar agrees with it.
+            if hider.adopted.contains(id) {
+                if wanted == current { hider.adopted.remove(id) }
+                continue
             }
-            let hider = AppHider.shared
-            for (id, right) in rightOfChevron {
-                let current = hider.section(for: id)
-                guard current != .alwaysHidden else { continue }
-                let wanted: MenuSection = right ? .shown : .hidden
-                // A section adopted from another Mac wins until this bar agrees with it.
-                if hider.adopted.contains(id) {
-                    if wanted == current { hider.adopted.remove(id) }
-                    continue
-                }
-                if wanted != current { hider.setSection(wanted, for: id) }
-            }
-            return    // the first copy decides; the bars share one order
+            if wanted != current { hider.setSection(wanted, for: id) }
+        }
+    }
+
+    /// Which apps have an item right of the chevron, read from one display's copy of the bar.
+    /// The copies share one order, but only a screen without a notch has room for all of it:
+    /// next to a notch macOS stacks the items that don't fit on top of each other, and the
+    /// chevron with them, so Shown apps look like they're left of it. Without a plain screen,
+    /// a bar with items stacked on the chevron says nothing, and the result is nil.
+    static func sides(in drawn: [DrawnItem], chevron me: String, plainScreens: [CGRect]) -> [String: Bool]? {
+        func isPlain(_ item: DrawnItem) -> Bool {
+            plainScreens.contains { $0.contains(CGPoint(x: item.frame.midX, y: item.frame.midY)) }
+        }
+        let chevrons = drawn.filter { $0.bundleID == me }
+        guard let chevron = chevrons.first(where: isPlain) ?? chevrons.first else { return nil }
+        let row = drawn.filter { abs($0.frame.midY - chevron.frame.midY) < 8 && abs($0.frame.minX - chevron.frame.minX) < 4000 }
+            .filter { isPlain($0) == isPlain(chevron) && $0.bundleID != me }
+        guard isPlain(chevron) || !row.contains(where: {
+            min($0.frame.maxX, chevron.frame.maxX) - max($0.frame.minX, chevron.frame.minX) > 4
+        }) else { return nil }
+        var right: [String: Bool] = [:]
+        for item in row {
+            guard let id = item.bundleID, !id.hasPrefix("com.apple.") else { continue }
+            right[id] = (right[id] ?? false) || item.frame.midX > chevron.frame.midX
+        }
+        return right
+    }
+
+    /// Screens without a notch, in Accessibility coordinates (top-left origin).
+    private static func plainScreens() -> [CGRect] {
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        return NSScreen.screens.filter { $0.safeAreaInsets.top == 0 }.map {
+            CGRect(x: $0.frame.minX, y: top - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height)
         }
     }
 
@@ -199,7 +221,14 @@ final class MenuBarController {
         if hider.section(for: bundleID) == .alwaysHidden { hider.setSection(.hidden, for: bundleID) }
         if !isExpanded { expand() }
         try? await Task.sleep(for: .milliseconds(700))
-        _ = await ItemMover.move(bundleID, toShown: section == .shown)
+        let moved = await ItemMover.move(bundleID, toShown: section == .shown)
+        // The choice made in Settings counts even if the drag failed. Then the item's place
+        // disagrees with it, so ignore the place until the two agree.
+        hider.setSection(section, for: bundleID)
+        if !moved {
+            hider.adopted.insert(bundleID)
+            Diagnostics.note("Move To \(section.rawValue): couldn't drag \(bundleID) across the chevron; section set anyway")
+        }
         lastChange = .distantPast
         syncSectionsFromPositions(force: true)
         if !wasExpanded { collapse() }

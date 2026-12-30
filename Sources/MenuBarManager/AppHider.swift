@@ -73,7 +73,8 @@ final class AppHider {
 
     func section(for bundleID: String) -> MenuSection { sections[bundleID] ?? .shown }
 
-    /// Apps whose section just came from another Mac (settings sync). Their items may sit on
+    /// Apps whose section just came from another Mac (settings sync), or from a Move To whose
+    /// drag failed. Their items may sit on
     /// the other side of the chevron here, so their place in the bar doesn't change their
     /// section until the two agree again or the user picks a section here.
     var adopted: Set<String> = []

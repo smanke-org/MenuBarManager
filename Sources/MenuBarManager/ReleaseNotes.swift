@@ -37,6 +37,9 @@ enum ReleaseNotes {
     /// Notes shipped inside the app, newest first. Add one for every version, so About shows
     /// it even before its GitHub release exists.
     static let bundled: [Entry] = [
+        Entry(version: "1.0.8", notes: """
+        - Moving an app to Shown or Hidden in Settings now sticks, and the menu bar updates right away. On a Mac with a notched display and another display connected, apps could be filed back under Hidden.
+        """),
         Entry(version: "1.0.5", notes: """
         - Clicking the Clock opens Notification Center again while apps are hidden. macOS blocks Notification Center while any menu bar item is hidden, so hidden items show while it's open and hide again when it closes.
         - If the part of Menu Bar Manager that does the hiding stops unexpectedly, it restarts right away, so hidden apps stay hidden.

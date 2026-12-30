@@ -39,6 +39,15 @@ enum SelfTest {
                   hides(["a": .hidden], expanded: false) == ["a"] && hides(["a": .hidden], expanded: true).isEmpty)
             check("Always Hidden apps stay off the bar when expanded", hides(["a": .alwaysHidden], expanded: true) == ["a"])
             check("Shown apps never leave the bar", hides(["a": .shown], expanded: false).isEmpty)
+            // Real positions from a Mac with a notched display left of a plain one: the notched
+            // copy stacks its items, and once refiled Shown apps as Hidden.
+            let notched = [bar("a", -799, 75, y: 685), bar("me", -750, 26, y: 685), bar("b", -324, 32, y: 685)]
+            let plain = [bar("h", 2496, 38), bar("me", 2534, 26), bar("a", 2634, 75), bar("b", 3516, 32)]
+            let screen = CGRect(x: 0, y: 0, width: 3840, height: 2160)
+            check("sections come from the display without a notch",
+                  MenuBarController.sides(in: notched + plain, chevron: "me", plainScreens: [screen]) == ["h": false, "a": true, "b": true])
+            check("a bar with items stacked on the chevron refiles nothing",
+                  MenuBarController.sides(in: notched, chevron: "me", plainScreens: []) == nil)
             check("the URL scheme is registered", urlSchemes.contains("menubarmanager"))
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -51,6 +60,10 @@ enum SelfTest {
         Set(sections.compactMap { id, section in
             AppHider.isOffBar(section, expanded: expanded, includingAlwaysHidden: false) ? id : nil
         })
+    }
+
+    private static func bar(_ id: String, _ x: CGFloat, _ width: CGFloat, y: CGFloat = 0) -> DrawnItem {
+        DrawnItem(pid: 0, bundleID: id, frame: CGRect(x: x, y: y, width: width, height: 30))
     }
 
     private static var urlSchemes: [String] {
